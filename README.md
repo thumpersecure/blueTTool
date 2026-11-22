@@ -145,3 +145,5 @@ Do not use BlueTTool for unauthorized access, disruption, or monitoring of devic
 ## License
 
 [MIT](LICENSE)
+
+Made by [justinhorn.pro](https://justinhorn.pro)
