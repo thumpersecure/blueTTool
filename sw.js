@@ -2,7 +2,7 @@
  * BlueTTool Service Worker
  * Enables offline PWA support by caching app shell and assets.
  */
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.2.0';
 const CACHE_NAME = `bluettool-${APP_VERSION}`;
 const ASSETS = [
   './',
@@ -12,6 +12,8 @@ const ASSETS = [
   './js/logger.js',
   './js/delight.js',
   './js/browser-compat.js',
+  './js/pwa-manager.js',
+  './js/gatt-decoder.js',
   './js/call-history.js',
   './js/macros.js',
   './js/bluetooth-scanner.js',
@@ -25,9 +27,14 @@ const ASSETS = [
   './js/app.js',
   './audio/dtmf-fax-tones.wav',
   './manifest.json',
+  './icons/apple-touch-icon.png',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/icon-maskable-512.png',
   './icons/icon-180.svg',
   './icons/icon-192.svg',
   './icons/icon-512.svg',
+  './icons/icon-maskable-512.svg',
 ];
 
 self.addEventListener('install', (event) => {
@@ -50,6 +57,12 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
@@ -57,48 +70,50 @@ self.addEventListener('fetch', (event) => {
   const isSameOrigin = requestUrl.origin === self.location.origin;
 
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      if (event.request.mode === 'navigate') {
+    caches
+      .match(event.request, { ignoreSearch: event.request.mode === 'navigate' })
+      .then((cached) => {
+        if (event.request.mode === 'navigate') {
+          return fetch(event.request)
+            .then((response) => {
+              if (response && response.ok) {
+                const clone = response.clone();
+                caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', clone));
+              }
+              return response;
+            })
+            .catch(() => cached || caches.match('./index.html'));
+        }
+
+        if (cached) {
+          if (isSameOrigin) {
+            event.waitUntil(
+              fetch(event.request)
+                .then((response) => {
+                  if (response && response.ok) {
+                    return caches
+                      .open(CACHE_NAME)
+                      .then((cache) => cache.put(event.request, response));
+                  }
+                  return null;
+                })
+                .catch(() => null),
+            );
+          }
+          return cached;
+        }
+
         return fetch(event.request)
           .then((response) => {
-            if (response && response.ok) {
+            if (isSameOrigin && response && response.ok) {
               const clone = response.clone();
-              caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+              event.waitUntil(
+                caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone)),
+              );
             }
             return response;
           })
-          .catch(() => cached || caches.match('./index.html'));
-      }
-
-      if (cached) {
-        if (isSameOrigin) {
-          event.waitUntil(
-            fetch(event.request)
-              .then((response) => {
-                if (response && response.ok) {
-                  return caches
-                    .open(CACHE_NAME)
-                    .then((cache) => cache.put(event.request, response));
-                }
-                return null;
-              })
-              .catch(() => null),
-          );
-        }
-        return cached;
-      }
-
-      return fetch(event.request)
-        .then((response) => {
-          if (isSameOrigin && response && response.ok) {
-            const clone = response.clone();
-            event.waitUntil(
-              caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone)),
-            );
-          }
-          return response;
-        })
-        .catch(() => (event.request.mode === 'navigate' ? caches.match('./index.html') : cached));
-    }),
+          .catch(() => (event.request.mode === 'navigate' ? caches.match('./index.html') : cached));
+      }),
   );
 });

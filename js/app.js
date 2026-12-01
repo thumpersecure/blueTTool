@@ -254,6 +254,7 @@ document.addEventListener('DOMContentLoaded', () => {
     scanTimeout: 0,
     defaultSort: 'date-desc',
     defaultFilter: 'all',
+    keepScreenAwake: false,
   };
 
   function loadSettings() {
@@ -363,6 +364,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (deviceFilter) deviceFilter.value = settings.defaultFilter || 'all';
     const scanDurationHint = $('scan-duration-hint');
     if (scanDurationHint) scanDurationHint.value = String(settings.scanTimeout || 0);
+    const wakeLockCheck = $('setting-wake-lock');
+    if (wakeLockCheck) wakeLockCheck.checked = !!settings.keepScreenAwake;
   }
 
   function getCurrentSettings() {
@@ -373,6 +376,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const scanTimeout = $('setting-scan-timeout');
     const defaultSort = $('setting-default-sort');
     const defaultFilter = $('setting-default-filter');
+    const wakeLockCheck = $('setting-wake-lock');
     return {
       ...s,
       themeDark: themeCheck ? themeCheck.checked : s.themeDark,
@@ -381,6 +385,7 @@ document.addEventListener('DOMContentLoaded', () => {
       scanTimeout: scanTimeout ? parseInt(scanTimeout.value, 10) : s.scanTimeout,
       defaultSort: defaultSort ? defaultSort.value : s.defaultSort,
       defaultFilter: defaultFilter ? defaultFilter.value : s.defaultFilter,
+      keepScreenAwake: wakeLockCheck ? wakeLockCheck.checked : !!s.keepScreenAwake,
     };
   }
 
@@ -404,20 +409,38 @@ document.addEventListener('DOMContentLoaded', () => {
   const tabs = document.querySelectorAll('.tab');
   const tabContents = document.querySelectorAll('.tab-content');
 
+  function activateTab(targetName, options = {}) {
+    const targetTab = document.querySelector(`.tab[data-tab="${targetName}"]`);
+    if (!targetTab) return;
+    tabs.forEach((t) => {
+      t.classList.remove('active');
+      t.setAttribute('aria-selected', 'false');
+    });
+    tabContents.forEach((tc) => tc.classList.remove('active'));
+    targetTab.classList.add('active');
+    targetTab.setAttribute('aria-selected', 'true');
+    const targetEl = document.getElementById(targetName);
+    if (targetEl) targetEl.classList.add('active');
+    if (typeof targetTab.scrollIntoView === 'function') {
+      targetTab.scrollIntoView({
+        behavior: options.instant ? 'auto' : 'smooth',
+        inline: 'center',
+        block: 'nearest',
+      });
+    }
+  }
+
   tabs.forEach((tab) => {
     tab.addEventListener('click', () => {
-      const target = tab.dataset.tab;
-      tabs.forEach((t) => {
-        t.classList.remove('active');
-        t.setAttribute('aria-selected', 'false');
-      });
-      tabContents.forEach((tc) => tc.classList.remove('active'));
-      tab.classList.add('active');
-      tab.setAttribute('aria-selected', 'true');
-      const targetEl = document.getElementById(target);
-      if (targetEl) targetEl.classList.add('active');
+      activateTab(tab.dataset.tab);
     });
   });
+
+  // Open deep-linked tab from Android/Desktop PWA app shortcuts (?tab=...)
+  if (typeof PwaManager !== 'undefined') {
+    const shortcutTab = PwaManager.getInitialTabFromUrl();
+    if (shortcutTab) activateTab(shortcutTab, { instant: true });
+  }
 
   // Empty state CTA: Go to Scan, Go to Devices
   document.addEventListener('click', (e) => {
@@ -447,10 +470,10 @@ document.addEventListener('DOMContentLoaded', () => {
     if (resetFilterBtn) {
       e.stopPropagation();
       const filterEl = $('device-filter');
-      if (filterEl) {
-        filterEl.value = 'all';
-        renderDeviceList();
-      }
+      if (filterEl) filterEl.value = 'all';
+      const searchEl = $('device-search');
+      if (searchEl) searchEl.value = '';
+      renderDeviceList();
       return;
     }
     const reconnectBtn = e.target.closest('.btn-reconnect');
@@ -614,6 +637,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('device-filter')?.addEventListener('change', () =>
     onDeviceListPrefChange('filter', 'defaultFilter'),
   );
+  $('device-search')?.addEventListener('input', () => renderDeviceList());
 
   $('btn-clear-devices')?.addEventListener('click', async () => {
     const devices = BluetoothScanner.getDevices();
@@ -639,6 +663,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const devices = BluetoothScanner.getDevices();
     const filterVal = $('device-filter')?.value || 'all';
     const sortVal = $('device-sort')?.value || 'date-desc';
+    const searchQuery = ($('device-search')?.value || '').trim().toLowerCase();
     const favs = loadFavorites();
 
     let filtered = devices;
@@ -646,6 +671,23 @@ document.addEventListener('DOMContentLoaded', () => {
       filtered = devices.filter((d) => d.connected);
     } else if (filterVal === 'available') {
       filtered = devices.filter((d) => !d.connected);
+    }
+
+    if (searchQuery) {
+      filtered = filtered.filter((d) => {
+        const haystack = [
+          getDisplayName(d),
+          d.id,
+          d.manufacturer,
+          d.model,
+          getDeviceTypeLabel(d),
+          getDeviceNotes(d.id),
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        return haystack.includes(searchQuery);
+      });
     }
 
     const sorted = [...filtered].sort((a, b) => {
@@ -683,6 +725,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const countEl = $('device-count');
     if (countEl) {
       countEl.textContent = `${allDevices.length} device${allDevices.length !== 1 ? 's' : ''}`;
+    }
+
+    if (typeof PwaManager !== 'undefined') {
+      const connectedCount = allDevices.filter((d) => d.connected).length;
+      PwaManager.updateAppBadge(connectedCount);
     }
 
     if (allDevices.length === 0) {
@@ -937,22 +984,48 @@ document.addEventListener('DOMContentLoaded', () => {
     const devServices = dev.services || [];
     if (devServices.length > 0) {
       html += `<div class="detail-section"><h3>GATT Services (${devServices.length})</h3>`;
+      html += `<div class="gatt-search-row">
+        <input type="search" id="gatt-search-input" class="input-field gatt-search-input" placeholder="Filter services or characteristics by name / UUID..." aria-label="Filter GATT services and characteristics" autocomplete="off" />
+      </div>`;
       for (const svc of devServices) {
-        html += `<div class="service-item">
-          <strong>${escapeHtml(svc.name)}</strong>
+        const svcSearch = `${svc.name || ''} ${svc.uuid || ''}`.toLowerCase();
+        html += `<div class="service-item" data-search="${escapeHtml(svcSearch)}">
+          <div class="char-header-row">
+            <strong>${escapeHtml(svc.name)}</strong>
+            <button type="button" class="btn btn-secondary btn-copy-inline btn-copy-value" data-copy="${escapeHtml(svc.uuid)}" title="Copy service UUID">Copy UUID</button>
+          </div>
           <div class="service-uuid">${escapeHtml(svc.uuid)}</div>`;
 
         for (const char of svc.characteristics || []) {
           const props = char.properties || [];
-          html += `<div class="char-item">
-            <div><strong>${escapeHtml(char.name)}</strong></div>
+          const charSearch = `${char.name || ''} ${char.uuid || ''}`.toLowerCase();
+          const decoded =
+            char.value && typeof GattDecoder !== 'undefined'
+              ? GattDecoder.decodeCharacteristic(char.uuid, char.value, char.textValue)
+              : null;
+          html += `<div class="char-item" data-search="${escapeHtml(charSearch)}">
+            <div class="char-header-row">
+              <strong>${escapeHtml(char.name)}</strong>
+              <button type="button" class="btn btn-secondary btn-copy-inline btn-copy-value" data-copy="${escapeHtml(char.uuid)}" title="Copy characteristic UUID">Copy UUID</button>
+            </div>
             <div class="char-uuid">${escapeHtml(char.uuid)}</div>
             <div class="char-props">
               ${props.map((p) => `<span class="char-prop-tag">${escapeHtml(p)}</span>`).join('')}
             </div>`;
 
+          if (decoded) {
+            const batteryBar =
+              typeof decoded.percent === 'number'
+                ? `<span class="char-battery-bar" aria-hidden="true"><span class="char-battery-fill${decoded.percent <= 20 ? ' low' : decoded.percent <= 50 ? ' mid' : ''}" style="width:${decoded.percent}%"></span></span>`
+                : '';
+            html += `<div class="char-decoded">
+              <span class="char-decoded-label">${escapeHtml(decoded.label)}:</span>
+              <span class="char-decoded-value">${escapeHtml(decoded.formatted)}</span>
+              ${batteryBar}
+            </div>`;
+          }
           if (char.value) {
-            html += `<div class="char-value">Hex: ${escapeHtml(char.value)}</div>`;
+            html += `<div class="char-value">Hex: ${escapeHtml(char.value)} <button type="button" class="btn btn-ghost btn-copy-inline btn-copy-value" data-copy="${escapeHtml(char.value)}" title="Copy hex value">Copy</button></div>`;
           }
           if (char.textValue && char.textValue.length > 0 && isPrintable(char.textValue)) {
             html += `<div class="char-value">Text: ${escapeHtml(char.textValue)}</div>`;
@@ -973,9 +1046,13 @@ document.addEventListener('DOMContentLoaded', () => {
           }
           html += `</div>`;
 
-          // Write input (hidden by default)
+          // Write input (hidden by default) with Hex / UTF-8 Text mode toggle
           if (props.includes('write') || props.includes('writeNoResp')) {
             html += `<div class="char-write-form hidden" data-write-for="${escapeHtml(char.uuid)}">
+              <select class="input-select-small char-write-mode" data-char-uuid="${escapeHtml(char.uuid)}" aria-label="Write payload format">
+                <option value="hex">Hex</option>
+                <option value="text">Text</option>
+              </select>
               <input type="text" class="input-field char-write-input" placeholder="Hex value (e.g., 01:ff:ab)" data-char-uuid="${escapeHtml(char.uuid)}" data-device-id="${escapeHtml(dev.id)}">
               <button class="btn btn-warning btn-small btn-char-write-send" data-char-uuid="${escapeHtml(char.uuid)}" data-device-id="${escapeHtml(dev.id)}">Send</button>
             </div>`;
@@ -1126,18 +1203,46 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
+    const copyBtn = e.target.closest('.btn-copy-value');
+    if (copyBtn) {
+      e.stopPropagation();
+      const textToCopy = copyBtn.dataset.copy || '';
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard
+          .writeText(textToCopy)
+          .then(() => showToast('Copied to clipboard', 'success'))
+          .catch(() => showToast('Copy failed', 'error'));
+      } else {
+        showToast('Clipboard unavailable', 'info');
+      }
+      return;
+    }
+
     const writeSendBtn = e.target.closest('.btn-char-write-send');
     if (writeSendBtn) {
       e.stopPropagation();
       const charUuid = writeSendBtn.dataset.charUuid;
       const input = content?.querySelector(`.char-write-input[data-char-uuid="${charUuid}"]`);
+      const modeSelect = content?.querySelector(`.char-write-mode[data-char-uuid="${charUuid}"]`);
       if (!input) return;
-      const hexVal = input.value.trim();
+      const mode = modeSelect?.value || 'hex';
+      const rawVal = input.value;
+      let hexVal = rawVal.trim();
       if (!hexVal) {
-        showToast('Enter a hex value first', 'error');
+        showToast(
+          mode === 'text' ? 'Enter a text value first' : 'Enter a hex value first',
+          'error',
+        );
         return;
       }
-      if (!isValidHexInput(hexVal)) {
+      if (mode === 'text' && typeof GattDecoder !== 'undefined') {
+        try {
+          hexVal = GattDecoder.textToHex(rawVal);
+        } catch (err) {
+          showToast(err?.message || 'Invalid text payload', 'error');
+          return;
+        }
+      } else if (!isValidHexInput(hexVal)) {
         showToast(
           'Invalid hex format. Use an even number of bytes (e.g., FF or 01:FF:AB), up to 512 bytes.',
           'error',
@@ -1173,8 +1278,83 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  $('btn-back-devices')?.addEventListener('click', () => {
+  $('device-detail')?.addEventListener('change', (e) => {
+    const modeSelect = e.target.closest('.char-write-mode');
+    if (!modeSelect) return;
+    const uuid = modeSelect.dataset.charUuid;
+    const input = $('detail-content')?.querySelector(`.char-write-input[data-char-uuid="${uuid}"]`);
+    if (input) {
+      input.placeholder =
+        modeSelect.value === 'text'
+          ? 'UTF-8 text (e.g., ON or hello)'
+          : 'Hex value (e.g., 01:ff:ab)';
+    }
+  });
+
+  $('device-detail')?.addEventListener('input', (e) => {
+    if (e.target.id !== 'gatt-search-input') return;
+    const query = (e.target.value || '').trim().toLowerCase();
+    const content = $('detail-content');
+    if (!content) return;
+    content.querySelectorAll('.service-item').forEach((svcEl) => {
+      const svcMatch = !query || (svcEl.dataset.search || '').includes(query);
+      let anyCharMatch = false;
+      svcEl.querySelectorAll('.char-item').forEach((chEl) => {
+        const chMatch = svcMatch || (chEl.dataset.search || '').includes(query);
+        chEl.style.display = chMatch ? '' : 'none';
+        if (chMatch) anyCharMatch = true;
+      });
+      svcEl.style.display = svcMatch || anyCharMatch ? '' : 'none';
+    });
+  });
+
+  function closeDeviceDetail() {
     $('device-detail')?.classList.add('hidden');
+  }
+
+  $('btn-back-devices')?.addEventListener('click', closeDeviceDetail);
+
+  // iOS native-like left-edge swipe back on Device Detail panel + Escape key close
+  let detailSwipeStartX = null;
+  let detailSwipeStartY = null;
+  $('device-detail')?.addEventListener(
+    'touchstart',
+    (e) => {
+      const touch = e.touches?.[0];
+      if (!touch || touch.clientX > 36) {
+        detailSwipeStartX = null;
+        return;
+      }
+      detailSwipeStartX = touch.clientX;
+      detailSwipeStartY = touch.clientY;
+    },
+    { passive: true },
+  );
+  $('device-detail')?.addEventListener(
+    'touchend',
+    (e) => {
+      if (detailSwipeStartX === null) return;
+      const touch = e.changedTouches?.[0];
+      if (touch) {
+        const dx = touch.clientX - detailSwipeStartX;
+        const dy = Math.abs(touch.clientY - detailSwipeStartY);
+        if (dx > 80 && dy < 60) {
+          closeDeviceDetail();
+        }
+      }
+      detailSwipeStartX = null;
+      detailSwipeStartY = null;
+    },
+    { passive: true },
+  );
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      const panel = $('device-detail');
+      if (panel && !panel.classList.contains('hidden')) {
+        closeDeviceDetail();
+      }
+    }
   });
 
   // --- Captures / Replay (Replay tab) ---
@@ -1225,7 +1405,10 @@ document.addEventListener('DOMContentLoaded', () => {
           <strong>${escapeHtml(cap.deviceName)}</strong>
           <div class="captured-detail">${new Date(cap.timestamp).toLocaleString()}</div>
           <div class="captured-detail">Services: ${cap.services.length} | Chars: ${cap.totalChars} (${cap.readableChars} readable)</div>
-          <button class="btn btn-secondary btn-small btn-export-capture" data-capture-id="${cap.id}">Export JSON</button>
+          <div class="captured-item-actions">
+            <button class="btn btn-secondary btn-small btn-export-capture" data-capture-id="${escapeHtml(cap.id)}">Export JSON</button>
+            <button class="btn btn-danger btn-small btn-delete-capture" data-capture-id="${escapeHtml(cap.id)}">Delete</button>
+          </div>
         </div>
       `,
         )
@@ -1249,12 +1432,21 @@ document.addEventListener('DOMContentLoaded', () => {
     if (mimicAllBtn) mimicAllBtn.disabled = connectedCount === 0 || !hasCapture;
   }
 
-  // Captured list: event delegation for export buttons (no per-item listeners)
-  $('captured-list')?.addEventListener('click', (e) => {
-    const btn = e.target.closest('.btn-export-capture');
-    if (btn) {
-      Announcements.exportCapture(btn.dataset.captureId);
+  // Captured list: event delegation for export & delete buttons (no per-item listeners)
+  $('captured-list')?.addEventListener('click', async (e) => {
+    const exportBtn = e.target.closest('.btn-export-capture');
+    if (exportBtn) {
+      Announcements.exportCapture(exportBtn.dataset.captureId);
       showToast('JSON exported', 'success');
+      return;
+    }
+    const deleteBtn = e.target.closest('.btn-delete-capture');
+    if (deleteBtn && typeof Announcements.deleteCapture === 'function') {
+      const confirmed = await showConfirm('Delete Capture', 'Remove this captured profile?');
+      if (!confirmed) return;
+      Announcements.deleteCapture(deleteBtn.dataset.captureId);
+      renderCaptures();
+      showToast('Capture deleted', 'info');
     }
   });
 
@@ -1687,13 +1879,200 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  let draftMacroSteps = [];
+
+  const MACRO_PRESETS = {
+    'quick-light': [
+      { type: 'delay', ms: 500 },
+      { type: 'light_flash', deviceId: 'all' },
+      { type: 'delay', ms: 1000 },
+      { type: 'light_off', deviceId: 'all' },
+    ],
+    'rgb-cycle': [
+      { type: 'light_color', hex: '#ff0000', deviceId: 'all' },
+      { type: 'delay', ms: 800 },
+      { type: 'light_color', hex: '#00ff00', deviceId: 'all' },
+      { type: 'delay', ms: 800 },
+      { type: 'light_color', hex: '#0000ff', deviceId: 'all' },
+      { type: 'delay', ms: 800 },
+      { type: 'light_off', deviceId: 'all' },
+    ],
+  };
+
+  function formatMacroStepLabel(step) {
+    if (!step) return '';
+    switch (step.type) {
+      case 'delay':
+        return `Delay ${step.ms} ms`;
+      case 'light_flash':
+        return `Flash lights (${step.deviceId || 'all'})`;
+      case 'light_off':
+        return `Turn off lights (${step.deviceId || 'all'})`;
+      case 'light_color':
+        return `Set color ${step.hex || '#ff0000'} (${step.deviceId || 'all'})`;
+      case 'replay':
+        return `Replay capture (${step.captureId || 'none'})`;
+      case 'connect_device':
+        return `Connect device (${shortDeviceId(step.deviceId || '')})`;
+      default:
+        return step.type;
+    }
+  }
+
+  function populateMacroBuilderSelects() {
+    const captureSelect = $('macro-step-capture');
+    if (captureSelect && typeof Announcements !== 'undefined') {
+      const caps = Announcements.getCaptures();
+      captureSelect.innerHTML =
+        '<option value="">Select capture...</option>' +
+        caps
+          .map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.deviceName)}</option>`)
+          .join('');
+    }
+    const deviceSelect = $('macro-step-device');
+    if (deviceSelect && typeof BluetoothScanner !== 'undefined') {
+      const devs = BluetoothScanner.getDevices();
+      deviceSelect.innerHTML =
+        '<option value="all">All Connected Lights</option>' +
+        devs
+          .map(
+            (d) => `<option value="${escapeHtml(d.id)}">${escapeHtml(getDisplayName(d))}</option>`,
+          )
+          .join('');
+    }
+  }
+
+  function syncMacroStepParamVisibility() {
+    const type = $('macro-step-type')?.value || 'delay';
+    $('macro-step-delay')?.classList.toggle('hidden', type !== 'delay');
+    $('macro-step-color')?.classList.toggle('hidden', type !== 'light_color');
+    $('macro-step-capture')?.classList.toggle('hidden', type !== 'replay');
+    const showDevice =
+      type === 'light_flash' ||
+      type === 'light_off' ||
+      type === 'light_color' ||
+      type === 'connect_device';
+    $('macro-step-device')?.classList.toggle('hidden', !showDevice);
+  }
+
+  function renderDraftMacroSteps() {
+    const preview = $('macro-steps-preview');
+    if (!preview) return;
+    if (draftMacroSteps.length === 0) {
+      preview.innerHTML =
+        '<span>No steps yet. Add steps above or tap a preset (defaults to Quick Light Test if saved empty).</span>';
+      return;
+    }
+    preview.innerHTML =
+      `<div class="macro-step-list">` +
+      draftMacroSteps
+        .map(
+          (step, index) => `
+          <div class="macro-step-chip">
+            <span class="macro-step-chip-text">${index + 1}. ${escapeHtml(formatMacroStepLabel(step))}</span>
+            <div class="macro-step-chip-actions">
+              <button type="button" class="btn btn-secondary btn-xs btn-macro-step-up" data-idx="${index}" ${index === 0 ? 'disabled' : ''} aria-label="Move step up">&#8593;</button>
+              <button type="button" class="btn btn-secondary btn-xs btn-macro-step-down" data-idx="${index}" ${index === draftMacroSteps.length - 1 ? 'disabled' : ''} aria-label="Move step down">&#8595;</button>
+              <button type="button" class="btn btn-danger btn-xs btn-macro-step-remove" data-idx="${index}" aria-label="Remove step">&times;</button>
+            </div>
+          </div>
+        `,
+        )
+        .join('') +
+      `</div>`;
+  }
+
+  $('macro-step-type')?.addEventListener('change', syncMacroStepParamVisibility);
+
+  $('btn-add-macro-step')?.addEventListener('click', () => {
+    const type = $('macro-step-type')?.value || 'delay';
+    if (type === 'delay') {
+      const ms = parseInt($('macro-step-delay')?.value || '500', 10);
+      draftMacroSteps.push({ type: 'delay', ms: Number.isFinite(ms) ? Math.max(50, ms) : 500 });
+    } else if (type === 'light_color') {
+      const hex = $('macro-step-color')?.value || '#00e5ff';
+      const deviceId = $('macro-step-device')?.value || 'all';
+      draftMacroSteps.push({ type: 'light_color', hex, deviceId });
+    } else if (type === 'light_flash' || type === 'light_off') {
+      const deviceId = $('macro-step-device')?.value || 'all';
+      draftMacroSteps.push({ type, deviceId });
+    } else if (type === 'replay') {
+      const captureId = $('macro-step-capture')?.value || '';
+      if (!captureId) {
+        showToast('Select a captured profile first', 'error');
+        return;
+      }
+      draftMacroSteps.push({ type: 'replay', captureId });
+    } else if (type === 'connect_device') {
+      const deviceId = $('macro-step-device')?.value || '';
+      if (!deviceId || deviceId === 'all') {
+        showToast('Select a specific discovered device to connect', 'error');
+        return;
+      }
+      draftMacroSteps.push({ type: 'connect_device', deviceId });
+    }
+    renderDraftMacroSteps();
+  });
+
+  $('macro-steps-preview')?.addEventListener('click', (e) => {
+    const upBtn = e.target.closest('.btn-macro-step-up');
+    if (upBtn) {
+      const idx = parseInt(upBtn.dataset.idx, 10);
+      if (idx > 0) {
+        [draftMacroSteps[idx - 1], draftMacroSteps[idx]] = [
+          draftMacroSteps[idx],
+          draftMacroSteps[idx - 1],
+        ];
+        renderDraftMacroSteps();
+      }
+      return;
+    }
+    const downBtn = e.target.closest('.btn-macro-step-down');
+    if (downBtn) {
+      const idx = parseInt(downBtn.dataset.idx, 10);
+      if (idx >= 0 && idx < draftMacroSteps.length - 1) {
+        [draftMacroSteps[idx + 1], draftMacroSteps[idx]] = [
+          draftMacroSteps[idx],
+          draftMacroSteps[idx + 1],
+        ];
+        renderDraftMacroSteps();
+      }
+      return;
+    }
+    const removeBtn = e.target.closest('.btn-macro-step-remove');
+    if (removeBtn) {
+      const idx = parseInt(removeBtn.dataset.idx, 10);
+      if (idx >= 0 && idx < draftMacroSteps.length) {
+        draftMacroSteps.splice(idx, 1);
+        renderDraftMacroSteps();
+      }
+    }
+  });
+
+  document.querySelectorAll('.btn-macro-preset').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.preset;
+      const preset = MACRO_PRESETS[key];
+      if (!preset) return;
+      draftMacroSteps = preset.map((s) => ({ ...s }));
+      const nameInput = $('macro-name-input');
+      if (nameInput && !nameInput.value.trim()) {
+        nameInput.value = key === 'rgb-cycle' ? 'RGB Cycle' : 'Quick Light Test';
+      }
+      renderDraftMacroSteps();
+    });
+  });
+
   $('btn-add-macro')?.addEventListener('click', () => {
     const form = $('macro-form');
     const nameInput = $('macro-name-input');
     if (form && nameInput) {
       nameInput.value = '';
       nameInput.placeholder = 'Macro name (e.g. Quick Light Test)';
-      $('macro-steps-preview').textContent = 'Preset: delay → flash → delay → off';
+      draftMacroSteps = MACRO_PRESETS['quick-light'].map((s) => ({ ...s }));
+      populateMacroBuilderSelects();
+      syncMacroStepParamVisibility();
+      renderDraftMacroSteps();
       form.classList.remove('hidden');
     }
   });
@@ -1701,20 +2080,69 @@ document.addEventListener('DOMContentLoaded', () => {
   $('btn-save-macro')?.addEventListener('click', () => {
     const nameInput = $('macro-name-input');
     const name = (nameInput?.value || '').trim() || 'Quick Light Test';
-    const steps = [
-      { type: 'delay', ms: 500 },
-      { type: 'light_flash', deviceId: 'all' },
-      { type: 'delay', ms: 1000 },
-      { type: 'light_off', deviceId: 'all' },
-    ];
+    const steps =
+      draftMacroSteps.length > 0
+        ? draftMacroSteps.map((s) => ({ ...s }))
+        : MACRO_PRESETS['quick-light'].map((s) => ({ ...s }));
     Macros.createMacro(name, steps);
+    draftMacroSteps = [];
     $('macro-form')?.classList.add('hidden');
     renderMacros();
-    showToast(`Macro "${name}" created`, 'success');
+    showToast(`Macro "${name}" created (${steps.length} steps)`, 'success');
   });
 
   $('btn-cancel-macro')?.addEventListener('click', () => {
+    draftMacroSteps = [];
     $('macro-form')?.classList.add('hidden');
+  });
+
+  $('btn-export-macros')?.addEventListener('click', () => {
+    const list = typeof Macros !== 'undefined' ? Macros.getMacros() : [];
+    if (list.length === 0) {
+      showToast('No macros to export', 'info');
+      return;
+    }
+    const blob = new Blob([JSON.stringify(list, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `bluettool-macros-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast(`Exported ${list.length} macro(s)`, 'success');
+  });
+
+  $('btn-import-macros')?.addEventListener('click', () => $('macro-import-input')?.click());
+
+  $('macro-import-input')?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const maxBytes = Number(window.BLUETTOOL_MAX_IMPORT_BYTES) || 1024 * 1024;
+    if (file.size > maxBytes) {
+      showToast('Macro file too large', 'error');
+      e.target.value = '';
+      return;
+    }
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const items = Array.isArray(parsed) ? parsed : [parsed];
+      let added = 0;
+      for (const item of items) {
+        if (item && typeof item === 'object' && Array.isArray(item.steps)) {
+          Macros.createMacro(item.name || 'Imported Macro', item.steps);
+          added++;
+        }
+      }
+      renderMacros();
+      showToast(
+        added > 0 ? `Imported ${added} macro(s)` : 'No valid macros found in file',
+        added > 0 ? 'success' : 'info',
+      );
+    } catch (_) {
+      showToast('Invalid macro JSON file', 'error');
+    }
+    e.target.value = '';
   });
 
   renderMacros();
@@ -2256,14 +2684,73 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!confirmed) return;
     saveSettings(DEFAULT_SETTINGS);
     applySettings(DEFAULT_SETTINGS);
+    if (typeof PwaManager !== 'undefined') {
+      await PwaManager.setWakeLock(false);
+    }
     renderDeviceList();
     showToast('Settings reset to defaults', 'info');
   });
 
   // --- Log Tab ---
+  let activeLogLevel = 'all';
+  let activeLogQuery = '';
+
+  function applyLogFilters() {
+    const container = $('log-output');
+    if (!container) return;
+    const query = activeLogQuery.trim().toLowerCase();
+    container.querySelectorAll('.log-entry').forEach((el) => {
+      const levelMatch = activeLogLevel === 'all' || el.dataset.level === activeLogLevel;
+      const queryMatch = !query || (el.dataset.search || '').includes(query);
+      el.classList.toggle('hidden', !(levelMatch && queryMatch));
+    });
+  }
+
+  $('log-level-pills')?.addEventListener('click', (e) => {
+    const pill = e.target.closest('.log-pill');
+    if (!pill) return;
+    activeLogLevel = pill.dataset.level || 'all';
+    document.querySelectorAll('.log-pill').forEach((p) => {
+      p.classList.toggle('active', p === pill);
+    });
+    applyLogFilters();
+  });
+
+  $('log-search-input')?.addEventListener('input', (e) => {
+    activeLogQuery = e.target.value || '';
+    applyLogFilters();
+  });
+
+  if (typeof Logger.setOnEntry === 'function') {
+    Logger.setOnEntry(() => {
+      if (activeLogLevel !== 'all' || activeLogQuery.trim()) {
+        applyLogFilters();
+      }
+    });
+  }
+
   $('btn-copy-log')?.addEventListener('click', () => {
     Logger.copyToClipboard();
     showToast('Log copied to clipboard', 'success');
+  });
+
+  $('btn-export-log')?.addEventListener('click', () => {
+    const text =
+      typeof Logger.exportText === 'function'
+        ? Logger.exportText(activeLogLevel, activeLogQuery)
+        : '';
+    if (!text) {
+      showToast('No matching log entries to export', 'info');
+      return;
+    }
+    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `bluettool-log-${new Date().toISOString().slice(0, 10)}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('Activity log exported', 'success');
   });
 
   $('btn-clear-log')?.addEventListener('click', async () => {
@@ -2273,14 +2760,175 @@ document.addEventListener('DOMContentLoaded', () => {
     showToast('Log cleared', 'info');
   });
 
-  // --- Service Worker ---
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js').catch(() => {
-      // Service worker registration failed — not critical
-    });
+  // --- PWA Manager (Android Install, Wake Lock, App Badges, Offline & SW Updates) ---
+  function renderPwaCard() {
+    const modeBadge = $('pwa-mode-badge');
+    const hintEl = $('pwa-install-hint');
+    const chipsEl = $('pwa-capability-chips');
+    const installBtn = $('btn-pwa-install');
+    const wakeBtn = $('btn-wake-lock-toggle');
+    const bluefyCard = $('bluefy-home-screen-card');
+
+    const standalone = typeof PwaManager !== 'undefined' && PwaManager.isStandalone();
+    const platform =
+      typeof BrowserCompat !== 'undefined' && typeof BrowserCompat.getPlatform === 'function'
+        ? BrowserCompat.getPlatform()
+        : 'desktop';
+    const caps =
+      typeof BrowserCompat !== 'undefined' && typeof BrowserCompat.getPwaCapabilities === 'function'
+        ? BrowserCompat.getPwaCapabilities()
+        : null;
+
+    if (modeBadge) {
+      modeBadge.textContent = standalone
+        ? 'Installed PWA'
+        : platform === 'android'
+          ? 'Android Chrome'
+          : platform === 'ios'
+            ? 'iOS Web App'
+            : 'Web App';
+      modeBadge.classList.toggle('standalone', standalone);
+    }
+
+    if (hintEl) {
+      if (standalone) {
+        hintEl.textContent =
+          'Running in standalone PWA mode with offline cache and home-screen shortcuts.';
+      } else if (platform === 'android') {
+        hintEl.textContent =
+          'Android Chrome unlocks 1-tap PWA install, home-screen shortcuts, App Icon Badges, Screen Wake Lock, and Classic BT via Web Serial.';
+      } else if (platform === 'ios') {
+        hintEl.textContent =
+          'Use Bluefy on iOS for full Web Bluetooth support and Add to Home Screen for a native-like fullscreen experience.';
+      }
+    }
+
+    if (bluefyCard && (standalone || platform === 'android')) {
+      bluefyCard.style.display = 'none';
+    }
+
+    if (chipsEl && caps) {
+      const items = [
+        { label: 'Offline Cache', ok: caps.serviceWorker },
+        { label: 'Wake Lock', ok: caps.wakeLock },
+        { label: 'App Badge', ok: caps.badging },
+        { label: 'Web Share', ok: caps.webShare },
+        { label: 'App Shortcuts', ok: caps.serviceWorker },
+      ];
+      chipsEl.innerHTML = items
+        .map(
+          (i) =>
+            `<span class="pwa-chip${i.ok ? ' supported' : ''}">${i.ok ? '&#10003; ' : ''}${escapeHtml(i.label)}</span>`,
+        )
+        .join('');
+    }
+
+    if (installBtn && typeof PwaManager !== 'undefined') {
+      installBtn.classList.toggle('hidden', standalone || !PwaManager.canPromptInstall());
+    }
+
+    if (wakeBtn && typeof PwaManager !== 'undefined') {
+      const supported = PwaManager.isWakeLockSupported();
+      const active = PwaManager.isWakeLockActive();
+      wakeBtn.disabled = !supported;
+      wakeBtn.textContent = supported
+        ? active
+          ? 'Keep Screen Awake: On'
+          : 'Keep Screen Awake: Off'
+        : 'Keep Screen Awake: Unavailable';
+    }
+
+    const wakePill = $('wake-lock-pill');
+    if (wakePill && typeof PwaManager !== 'undefined') {
+      wakePill.classList.toggle('hidden', !PwaManager.isWakeLockActive());
+    }
   }
 
-  Logger.info('Ready. Use Bluefy browser on iOS for full BLE support.');
+  async function toggleWakeLock(desired) {
+    if (typeof PwaManager === 'undefined' || !PwaManager.isWakeLockSupported()) {
+      showToast('Screen Wake Lock is not supported in this browser', 'info');
+      return;
+    }
+    const active = await PwaManager.setWakeLock(desired);
+    const s = getCurrentSettings();
+    s.keepScreenAwake = active;
+    saveSettings(s);
+    const wakeCheck = $('setting-wake-lock');
+    if (wakeCheck) wakeCheck.checked = active;
+    renderPwaCard();
+    showToast(active ? 'Screen Wake Lock enabled' : 'Screen Wake Lock disabled', 'info');
+  }
+
+  $('btn-wake-lock-toggle')?.addEventListener('click', () => {
+    const next = typeof PwaManager !== 'undefined' ? !PwaManager.isWakeLockActive() : false;
+    toggleWakeLock(next);
+  });
+
+  $('setting-wake-lock')?.addEventListener('change', (e) => {
+    toggleWakeLock(!!e.target.checked);
+  });
+
+  $('btn-pwa-install')?.addEventListener('click', async () => {
+    if (typeof PwaManager === 'undefined') return;
+    const result = await PwaManager.promptInstall();
+    if (result.outcome === 'accepted') {
+      showToast('BlueTTool installed!', 'success');
+    }
+    renderPwaCard();
+  });
+
+  $('btn-sw-update')?.addEventListener('click', () => {
+    if (typeof PwaManager !== 'undefined' && PwaManager.applyUpdate()) {
+      showToast('Updating BlueTTool...', 'info');
+    } else {
+      window.location.reload();
+    }
+  });
+
+  if (typeof PwaManager !== 'undefined') {
+    PwaManager.init({
+      onInstallAvailable: () => renderPwaCard(),
+      onInstalled: () => {
+        showToast('BlueTTool installed on your device', 'success');
+        renderPwaCard();
+      },
+      onWakeLockChange: () => renderPwaCard(),
+      onNetworkChange: (online) => {
+        $('offline-banner')?.classList.toggle('hidden', online);
+        showToast(online ? 'Back online' : 'Offline mode active', 'info');
+      },
+      onUpdateAvailable: () => {
+        $('sw-update-banner')?.classList.remove('hidden');
+      },
+    });
+    $('offline-banner')?.classList.toggle('hidden', PwaManager.isOnline());
+    if (initialSettings.keepScreenAwake && PwaManager.isWakeLockSupported()) {
+      PwaManager.setWakeLock(true);
+    }
+  }
+
+  renderPwaCard();
+
+  const versionEl = $('settings-app-version');
+  if (versionEl && window.BLUETTOOL_VERSION) {
+    versionEl.textContent = `BlueTTool v${window.BLUETTOOL_VERSION}`;
+  }
+
+  // --- Service Worker ---
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker
+      .register('sw.js')
+      .then((reg) => {
+        if (typeof PwaManager !== 'undefined') {
+          PwaManager.trackServiceWorkerRegistration(reg);
+        }
+      })
+      .catch(() => {
+        // Service worker registration failed — not critical
+      });
+  }
+
+  Logger.info('Ready. Use Bluefy on iOS or Chrome PWA on Android for full BLE support.');
   renderCaptures(); // Initial Replay tab state
   updateQuickReconnectUI(); // Show quick reconnect if last device available
 });

@@ -1,1 +1,212 @@
-<svg width=380" height="640" xmlns="http://www.w3.org/2000/svg"><rect width="1280" height="640" fill="#0a0e27"/><text x="50%" y="50%" fill="#00e5ff" font-size="48" font-family="Arial" text-anchor="middle" dominant-baseline="middle">BlueTTool</text><circle cx="200" cy="320" r="100" fill="#4a7dff"/><circle cx="1080" cy="320" r="100" fill="#4a7dff"/><text x="200" y="320" fill="#0a0e27" font-size="24" font-family="Arial" text-anchor="middle" dominant-baseline="middle">Awesome</text><text x="1080" y="320" fill="#0a0e27" font-size="24" font-family="Arial" text-anchor="middle" dominant-baseline="middle">Preview</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="BlueTTool — Bluetooth LE Scanner and Testing PWA">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#070b20" />
+      <stop offset="48%" stop-color="#0d1438" />
+      <stop offset="100%" stop-color="#09102b" />
+    </linearGradient>
+    <radialGradient id="glowCyan" cx="25%" cy="40%" r="45%">
+      <stop offset="0%" stop-color="#00e5ff" stop-opacity="0.22" />
+      <stop offset="60%" stop-color="#4a7dff" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="#0a0e27" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="glowRight" cx="82%" cy="52%" r="42%">
+      <stop offset="0%" stop-color="#4a7dff" stop-opacity="0.24" />
+      <stop offset="55%" stop-color="#00e5ff" stop-opacity="0.09" />
+      <stop offset="100%" stop-color="#0a0e27" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="accentBar" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#00e5ff" />
+      <stop offset="55%" stop-color="#4a7dff" />
+      <stop offset="100%" stop-color="#b388ff" />
+    </linearGradient>
+    <linearGradient id="btnBlue" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#5a8fff" />
+      <stop offset="100%" stop-color="#4a7dff" />
+    </linearGradient>
+    <linearGradient id="phoneShell" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1b2454" />
+      <stop offset="100%" stop-color="#0e1433" />
+    </linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#232a52" stroke-width="1" stroke-opacity="0.35" />
+    </pattern>
+    <filter id="softGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="8" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Base canvas & grid -->
+  <rect width="1200" height="630" fill="url(#bg)" />
+  <rect width="1200" height="630" fill="url(#grid)" />
+  <rect width="1200" height="630" fill="url(#glowCyan)" />
+  <rect width="1200" height="630" fill="url(#glowRight)" />
+
+  <!-- Top accent hairline -->
+  <rect x="0" y="0" width="1200" height="5" fill="url(#accentBar)" />
+
+  <!-- Radar signal arcs behind emblem -->
+  <g fill="none" stroke="#00e5ff" stroke-linecap="round">
+    <circle cx="132" cy="148" r="78" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="6 8" />
+    <circle cx="132" cy="148" r="112" stroke-opacity="0.09" stroke-width="1.5" />
+  </g>
+
+  <!-- App Icon Emblem -->
+  <g transform="translate(80, 96)">
+    <rect width="104" height="104" rx="26" fill="#131837" stroke="#2f3a75" stroke-width="2" />
+    <rect x="4" y="4" width="96" height="96" rx="22" fill="#0a0e27" />
+    <path
+      d="M52 22 L52 82 M52 22 L72 40 L52 52 L72 64 L52 82 M36 37 L52 52 L36 67"
+      stroke="#00e5ff"
+      stroke-width="6.5"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      fill="none"
+      filter="url(#softGlow)"
+    />
+    <circle cx="30" cy="52" r="4" fill="#4a7dff" />
+  </g>
+
+  <!-- Version & PWA Badge -->
+  <g transform="translate(206, 114)">
+    <rect width="114" height="32" rx="16" fill="#00e5ff" fill-opacity="0.13" stroke="#00e5ff" stroke-opacity="0.4" stroke-width="1.2" />
+    <circle cx="18" cy="16" r="4.5" fill="#00e676" />
+    <text x="32" y="21" fill="#00e5ff" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="0.4">v1.2 PWA</text>
+  </g>
+
+  <!-- Brand Title -->
+  <text x="206" y="196" fill="#ffffff" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="60" font-weight="800" letter-spacing="-1.5">BlueTTool</text>
+
+  <!-- Tagline -->
+  <text x="80" y="264" fill="#e8eaf6" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="25" font-weight="600" letter-spacing="-0.2">
+    Bluetooth LE Scanner &amp; GATT Testing PWA
+  </text>
+  <text x="80" y="302" fill="#8a8fb5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="18.5" font-weight="400">
+    Mobile-first toolkit for iOS Bluefy &amp; installable Android Chrome.
+  </text>
+
+  <!-- Feature Pills Row 1 -->
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="600">
+    <g transform="translate(80, 354)">
+      <rect width="174" height="42" rx="12" fill="#131837" stroke="#263166" stroke-width="1.5" />
+      <circle cx="22" cy="21" r="5" fill="#00e5ff" />
+      <text x="38" y="27" fill="#e8eaf6">BLE &amp; GATT</text>
+    </g>
+    <g transform="translate(268, 354)">
+      <rect width="194" height="42" rx="12" fill="#131837" stroke="#263166" stroke-width="1.5" />
+      <circle cx="22" cy="21" r="5" fill="#00e676" />
+      <text x="38" y="27" fill="#e8eaf6">Android PWA</text>
+    </g>
+    <g transform="translate(476, 354)">
+      <rect width="196" height="42" rx="12" fill="#131837" stroke="#263166" stroke-width="1.5" />
+      <circle cx="22" cy="21" r="5" fill="#4a7dff" />
+      <text x="38" y="27" fill="#e8eaf6">iOS Bluefy UI</text>
+    </g>
+  </g>
+
+  <!-- Feature Pills Row 2 -->
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="600">
+    <g transform="translate(80, 412)">
+      <rect width="218" height="42" rx="12" fill="#131837" stroke="#263166" stroke-width="1.5" />
+      <circle cx="22" cy="21" r="5" fill="#b388ff" />
+      <text x="38" y="27" fill="#e8eaf6">Agentic Discovery</text>
+    </g>
+    <g transform="translate(312, 412)">
+      <rect width="182" height="42" rx="12" fill="#131837" stroke="#263166" stroke-width="1.5" />
+      <circle cx="22" cy="21" r="5" fill="#ffab40" />
+      <text x="38" y="27" fill="#e8eaf6">Macro Builder</text>
+    </g>
+    <g transform="translate(508, 412)">
+      <rect width="164" height="42" rx="12" fill="#131837" stroke="#263166" stroke-width="1.5" />
+      <circle cx="22" cy="21" r="5" fill="#00e5ff" />
+      <text x="38" y="27" fill="#e8eaf6">GATT Decoder</text>
+    </g>
+  </g>
+
+  <!-- Bottom URL / footer -->
+  <g transform="translate(80, 520)">
+    <line x1="0" y1="0" x2="592" y2="0" stroke="#232a52" stroke-width="1.5" />
+    <text x="0" y="38" fill="#00e5ff" font-family="'SF Mono', 'Menlo', 'Consolas', monospace" font-size="17" font-weight="600">thumpersecure.github.io/bluettool</text>
+    <text x="454" y="38" fill="#8a8fb5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="500">MIT Open Source</text>
+  </g>
+
+  <!-- Right-side stylized mobile UI preview card -->
+  <g transform="translate(766, 54)">
+    <!-- Soft outer glow -->
+    <rect x="-8" y="-8" width="364" height="538" rx="46" fill="#00e5ff" fill-opacity="0.06" />
+    <!-- Phone bezel -->
+    <rect width="348" height="522" rx="40" fill="url(#phoneShell)" stroke="#33407e" stroke-width="2.5" />
+    <!-- Screen inner -->
+    <rect x="14" y="14" width="320" height="494" rx="28" fill="#0a0e27" />
+    <!-- Dynamic Island notch -->
+    <rect x="128" y="24" width="92" height="22" rx="11" fill="#050714" />
+
+    <!-- App Status Bar -->
+    <rect x="14" y="56" width="320" height="40" fill="#131837" />
+    <line x1="14" y1="96" x2="334" y2="96" stroke="#232a52" stroke-width="1" />
+    <circle cx="36" cy="76" r="5" fill="#00e676" />
+    <text x="50" y="81" fill="#e8eaf6" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="600">Connected: BLE Sensor</text>
+    <rect x="248" y="64" width="72" height="24" rx="12" fill="#1a2042" />
+    <text x="284" y="80" text-anchor="middle" fill="#8a8fb5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="600">3 devices</text>
+
+    <!-- Tab Bar -->
+    <rect x="14" y="96" width="320" height="38" fill="#131837" />
+    <line x1="14" y1="134" x2="334" y2="134" stroke="#232a52" stroke-width="1" />
+    <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" font-weight="600" text-anchor="middle">
+      <text x="52" y="119" fill="#8a8fb5">Scan</text>
+      <text x="116" y="119" fill="#00e5ff">Devices</text>
+      <rect x="92" y="131" width="48" height="3" rx="1.5" fill="#00e5ff" />
+      <text x="176" y="119" fill="#8a8fb5">Tools</text>
+      <text x="234" y="119" fill="#8a8fb5">Replay</text>
+      <text x="292" y="119" fill="#8a8fb5">Agent</text>
+    </g>
+
+    <!-- Primary Action Button -->
+    <rect x="28" y="148" width="292" height="44" rx="12" fill="url(#btnBlue)" />
+    <text x="174" y="175" text-anchor="middle" fill="#ffffff" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14" font-weight="700">Scan for BLE Devices</text>
+
+    <!-- Connected Device Card 1 -->
+    <rect x="28" y="206" width="292" height="114" rx="14" fill="#131837" stroke="#00e676" stroke-opacity="0.38" stroke-width="1.5" />
+    <text x="44" y="232" fill="#e8eaf6" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="15" font-weight="700">Govee RGB Strip H6159</text>
+    <rect x="234" y="216" width="72" height="22" rx="8" fill="#00e676" fill-opacity="0.16" />
+    <text x="270" y="231" text-anchor="middle" fill="#00e676" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="700">Connected</text>
+    <text x="44" y="254" fill="#8a8fb5" font-family="'SF Mono', 'Menlo', monospace" font-size="11">ID: 4F8A-2C91-B7D0</text>
+    <!-- Tags -->
+    <rect x="44" y="266" width="48" height="20" rx="6" fill="#00e676" fill-opacity="0.14" />
+    <text x="68" y="280" text-anchor="middle" fill="#00e676" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="10" font-weight="600">GATT</text>
+    <rect x="98" y="266" width="76" height="20" rx="6" fill="#ffab40" fill-opacity="0.16" />
+    <text x="136" y="280" text-anchor="middle" fill="#ffab40" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="10" font-weight="600">Govee Light</text>
+    <rect x="180" y="266" width="60" height="20" rx="6" fill="#b388ff" fill-opacity="0.15" />
+    <text x="210" y="280" text-anchor="middle" fill="#b388ff" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="10" font-weight="600">4 svc</text>
+    <rect x="246" y="266" width="60" height="20" rx="6" fill="#00e5ff" fill-opacity="0.14" />
+    <text x="276" y="280" text-anchor="middle" fill="#00e5ff" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="10" font-weight="600">12 char</text>
+    <!-- Quick action row -->
+    <rect x="44" y="294" width="62" height="18" rx="5" fill="#ffab40" fill-opacity="0.2" />
+    <text x="75" y="307" text-anchor="middle" fill="#ffab40" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="10" font-weight="700">Flash</text>
+    <rect x="112" y="294" width="62" height="18" rx="5" fill="#4a7dff" fill-opacity="0.3" />
+    <text x="143" y="307" text-anchor="middle" fill="#e8eaf6" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="10" font-weight="700">Color</text>
+    <rect x="180" y="294" width="52" height="18" rx="5" fill="#ff5252" fill-opacity="0.2" />
+    <text x="206" y="307" text-anchor="middle" fill="#ff5252" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="10" font-weight="700">Off</text>
+
+    <!-- Decoded GATT Card 2 -->
+    <rect x="28" y="332" width="292" height="84" rx="14" fill="#131837" stroke="#232a52" stroke-width="1.5" />
+    <text x="44" y="356" fill="#00e5ff" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="700">Smart GATT Decoder</text>
+    <text x="44" y="378" fill="#e8eaf6" font-family="'SF Mono', 'Menlo', monospace" font-size="12">Battery Level (0x2a19)</text>
+    <text x="272" y="378" text-anchor="end" fill="#00e676" font-family="'SF Mono', 'Menlo', monospace" font-size="13" font-weight="700">92%</text>
+    <text x="44" y="400" fill="#8a8fb5" font-family="'SF Mono', 'Menlo', monospace" font-size="12">Heart Rate (0x2a37)</text>
+    <text x="272" y="400" text-anchor="end" fill="#00e5ff" font-family="'SF Mono', 'Menlo', monospace" font-size="13" font-weight="700">72 bpm</text>
+
+    <!-- PWA Status Strip -->
+    <rect x="28" y="428" width="292" height="54" rx="14" fill="#1a2042" stroke="#2c376d" stroke-width="1.2" />
+    <circle cx="48" cy="455" r="6" fill="#00e5ff" />
+    <text x="64" y="451" fill="#e8eaf6" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12" font-weight="700">Wake Lock &amp; Offline Ready</text>
+    <text x="64" y="468" fill="#8a8fb5" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11">Installable PWA · App Shortcuts</text>
+
+    <!-- Home Indicator -->
+    <rect x="122" y="494" width="104" height="5" rx="2.5" fill="#4a5588" />
+  </g>
+</svg>
