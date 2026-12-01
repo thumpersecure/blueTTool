@@ -2,10 +2,8 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover"
-    />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark light" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="BlueTTool" />
@@ -13,19 +11,45 @@
     <meta name="format-detection" content="telephone=no" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta
+      name="description"
+      content="Production-hardened Bluetooth LE scanner, GATT inspector, smart decoder, and testing PWA for iOS Bluefy and Android Chrome."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="BlueTTool" />
+    <meta property="og:title" content="BlueTTool — Bluetooth LE Scanner &amp; GATT Testing PWA" />
+    <meta
+      property="og:description"
+      content="Mobile-first BLE scanner, GATT inspector, smart value decoder, interactive macros, and agentic discovery for iOS Bluefy &amp; installable Android Chrome PWA."
+    />
+    <meta property="og:url" content="https://thumpersecure.github.io/bluettool/" />
+    <meta property="og:image" content="https://thumpersecure.github.io/bluettool/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="BlueTTool v1.2 PWA — Bluetooth LE Scanner and GATT Testing Toolkit"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="BlueTTool — Bluetooth LE Scanner &amp; GATT Testing PWA" />
+    <meta
+      name="twitter:description"
+      content="Mobile-first BLE scanner, GATT inspector, smart decoder, and testing PWA for iOS Bluefy &amp; Android Chrome."
+    />
+    <meta name="twitter:image" content="https://thumpersecure.github.io/bluettool/og-image.png" />
+    <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; media-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
     />
     <meta http-equiv="Referrer-Policy" content="no-referrer" />
     <meta http-equiv="Permissions-Policy" content="microphone=(self), camera=(), geolocation=()" />
-    <link rel="apple-touch-icon" href="icons/icon-180.svg" />
-    <link rel="apple-touch-icon" sizes="152x152" href="icons/icon-192.svg" />
-    <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.svg" />
-    <link rel="apple-touch-icon" sizes="167x167" href="icons/icon-192.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+    <link rel="icon" type="image/svg+xml" href="icons/icon-192.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
+    <link rel="apple-touch-icon" sizes="152x152" href="icons/icon-192.png" />
+    <link rel="apple-touch-icon" sizes="167x167" href="icons/icon-192.png" />
     <link rel="manifest" href="manifest.json" />
     <title>BlueTTool</title>
-    <link rel="preload" href="css/style.css" as="style" />
-    <link rel="stylesheet" href="css/style.css" />
     <style>
       /* Critical: prevent white flash before CSS loads */
       body {
@@ -33,6 +57,8 @@
         color: #e8eaf6;
       }
     </style>
+    <link rel="preload" href="css/style.css" as="style" />
+    <link rel="stylesheet" href="css/style.css" />
   </head>
   <body>
     <div id="app">
@@ -46,9 +72,21 @@
           <span id="bt-status-text">Bluetooth Ready</span>
         </div>
         <div class="status-right">
+          <span id="wake-lock-pill" class="status-pill hidden" title="Screen Wake Lock active"
+            >Awake</span
+          >
           <span id="device-count">0 devices</span>
         </div>
       </header>
+
+      <!-- PWA Banners (Offline / Update Available) -->
+      <div id="offline-banner" class="pwa-banner pwa-banner-offline hidden" role="status">
+        <span>Offline mode — cached app shell active. BLE scanning still works locally.</span>
+      </div>
+      <div id="sw-update-banner" class="pwa-banner pwa-banner-update hidden" role="status">
+        <span>A newer version of BlueTTool is ready.</span>
+        <button id="btn-sw-update" type="button" class="btn btn-primary btn-xs">Update Now</button>
+      </div>
 
       <!-- Navigation Tabs -->
       <nav id="tab-bar" role="tablist" aria-label="Main navigation">
@@ -259,8 +297,28 @@
           </p>
         </div>
 
+        <div class="card" id="pwa-install-card">
+          <div class="pwa-card-header">
+            <h2>PWA &amp; Platform Capabilities</h2>
+            <span id="pwa-mode-badge" class="pwa-mode-badge">Web App</span>
+          </div>
+          <p id="pwa-install-hint" class="hint">
+            Install BlueTTool on Android Chrome for standalone fullscreen mode, app icon badges,
+            home-screen shortcuts, and Screen Wake Lock.
+          </p>
+          <div id="pwa-capability-chips" class="pwa-capability-chips"></div>
+          <div class="pwa-card-actions">
+            <button id="btn-pwa-install" type="button" class="btn btn-primary btn-large hidden">
+              Install BlueTTool App
+            </button>
+            <button id="btn-wake-lock-toggle" type="button" class="btn btn-secondary">
+              Keep Screen Awake: Off
+            </button>
+          </div>
+        </div>
+
         <div class="card" id="bluefy-home-screen-card">
-          <h2>Add to Home Screen (Bluefy)</h2>
+          <h2>Add to Home Screen (Bluefy / iOS)</h2>
           <p class="hint">Save BlueTTool to your iPhone home screen for quick access:</p>
           <ol class="home-screen-steps">
             <li>Tap the <strong>Share</strong> button (square with arrow) in Bluefy</li>
@@ -299,6 +357,16 @@
                 </ul>
               </div>
             </div>
+          </div>
+          <div class="device-search-row">
+            <input
+              type="search"
+              id="device-search"
+              class="input-field device-search-input"
+              placeholder="Search name, ID, type, or notes..."
+              aria-label="Search discovered devices"
+              autocomplete="off"
+            />
           </div>
           <div class="device-actions device-actions-wrap device-list-controls">
             <button
@@ -578,6 +646,14 @@
             <button id="btn-add-macro" class="btn btn-primary" aria-label="Add new macro">
               Add Macro
             </button>
+            <button id="btn-export-macros" class="btn btn-secondary btn-small">Export JSON</button>
+            <input
+              type="file"
+              id="macro-import-input"
+              accept=".json,application/json"
+              class="input-file-hidden"
+            />
+            <button id="btn-import-macros" class="btn btn-secondary btn-small">Import JSON</button>
           </div>
           <div id="macro-form" class="macro-form hidden">
             <input
@@ -586,6 +662,70 @@
               class="input-field"
               placeholder="Macro name (e.g. Quick Light Test)"
             />
+            <div class="macro-presets-row">
+              <span class="macro-presets-label">Presets:</span>
+              <button
+                type="button"
+                class="btn btn-secondary btn-xs btn-macro-preset"
+                data-preset="quick-light"
+              >
+                Quick Light Test
+              </button>
+              <button
+                type="button"
+                class="btn btn-secondary btn-xs btn-macro-preset"
+                data-preset="rgb-cycle"
+              >
+                RGB Cycle
+              </button>
+            </div>
+            <div class="macro-step-builder">
+              <select id="macro-step-type" class="input-field" aria-label="Macro step type">
+                <option value="delay">Delay (ms)</option>
+                <option value="light_flash">Flash Lights</option>
+                <option value="light_color">Set Light Color</option>
+                <option value="light_off">Turn Off Lights</option>
+                <option value="replay">Replay Capture</option>
+                <option value="connect_device">Connect Device</option>
+              </select>
+              <div id="macro-step-param-wrap" class="macro-step-param-wrap">
+                <input
+                  type="number"
+                  id="macro-step-delay"
+                  class="input-field"
+                  value="500"
+                  min="50"
+                  max="120000"
+                  step="50"
+                  placeholder="Delay ms"
+                  aria-label="Delay in milliseconds"
+                />
+                <input
+                  type="color"
+                  id="macro-step-color"
+                  class="color-picker-input hidden"
+                  value="#00e5ff"
+                  aria-label="Light color"
+                />
+                <select
+                  id="macro-step-capture"
+                  class="input-field hidden"
+                  aria-label="Capture profile"
+                >
+                  <option value="">Select capture...</option>
+                </select>
+                <select
+                  id="macro-step-device"
+                  class="input-field hidden"
+                  aria-label="Target device"
+                >
+                  <option value="all">All Connected Lights</option>
+                </select>
+              </div>
+              <button type="button" id="btn-add-macro-step" class="btn btn-secondary btn-small">
+                + Add Step
+              </button>
+            </div>
             <div class="macro-steps-preview" id="macro-steps-preview"></div>
             <div class="macro-form-buttons">
               <button id="btn-save-macro" class="btn btn-primary">Save</button>
@@ -909,6 +1049,24 @@
             </div>
           </div>
 
+          <div class="settings-section">
+            <button class="settings-toggle" data-toggle="pwa" aria-expanded="false">
+              <span>PWA &amp; Power</span>
+              <span class="toggle-chevron">&#9660;</span>
+            </button>
+            <div class="settings-panel" id="panel-pwa">
+              <label class="toggle-label">
+                <input type="checkbox" id="setting-wake-lock" />
+                <span>Keep screen awake (Wake Lock)</span>
+              </label>
+              <p class="hint hint-spaced">
+                Prevents screen sleep during BLE scans and agentic discovery. Supported on Android
+                Chrome and modern iOS/desktop browsers.
+              </p>
+              <p class="hint" id="settings-app-version">BlueTTool v1.2.0</p>
+            </div>
+          </div>
+
           <div class="settings-actions">
             <button id="btn-reset-settings" class="btn btn-secondary btn-small">
               Reset to Defaults
@@ -924,13 +1082,31 @@
             <div>
               <h2>Activity Log</h2>
               <p class="hint hint-tight">
-                Timestamped record of scans, connections, reads, writes, and errors. Use Copy to
-                share or save.
+                Timestamped record of scans, connections, reads, writes, and errors. Filter, copy,
+                or export.
               </p>
             </div>
-            <div>
+            <div class="log-header-actions">
               <button id="btn-copy-log" class="btn btn-secondary btn-small">Copy</button>
+              <button id="btn-export-log" class="btn btn-secondary btn-small">Export</button>
               <button id="btn-clear-log" class="btn btn-danger btn-small">Clear</button>
+            </div>
+          </div>
+          <div class="log-filter-bar">
+            <input
+              type="search"
+              id="log-search-input"
+              class="input-field log-search-input"
+              placeholder="Filter log entries..."
+              aria-label="Filter log entries"
+              autocomplete="off"
+            />
+            <div class="log-level-pills" id="log-level-pills" role="group" aria-label="Log level">
+              <button type="button" class="log-pill active" data-level="all">All</button>
+              <button type="button" class="log-pill" data-level="info">Info</button>
+              <button type="button" class="log-pill" data-level="success">Success</button>
+              <button type="button" class="log-pill" data-level="warn">Warn</button>
+              <button type="button" class="log-pill" data-level="error">Error</button>
             </div>
           </div>
         </div>
@@ -987,6 +1163,8 @@
     <script src="js/logger.js"></script>
     <script src="js/delight.js"></script>
     <script src="js/browser-compat.js"></script>
+    <script src="js/pwa-manager.js"></script>
+    <script src="js/gatt-decoder.js"></script>
     <script src="js/call-history.js"></script>
     <script src="js/macros.js"></script>
     <script src="js/bluetooth-scanner.js"></script>
@@ -998,6 +1176,12 @@
     <script src="js/sharing.js"></script>
     <script src="js/voice-commands.js"></script>
     <script src="js/app.js"></script>
-  <img src="https://srv1540509.hstgr.cloud/p.gif?s=blueTTool&p=/index.html" alt="" width="1" height="1" hidden>
-</body>
+    <img
+      src="https://srv1540509.hstgr.cloud/p.gif?s=blueTTool&p=/index.html"
+      alt=""
+      width="1"
+      height="1"
+      hidden
+    />
+  </body>
 </html>

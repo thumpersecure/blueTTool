@@ -157,8 +157,24 @@ const BluetoothScanner = (() => {
           <span class="compat-matrix-label">Classic BT (Web Serial)</span>
           <span class="compat-matrix-detail">${matrix.classicBt.supported ? '\u2713 Works' : '\u2717 Chrome 117+ only'}</span>
         </div>
+        ${
+          matrix.wakeLock
+            ? `<div class="compat-matrix-item ${matrix.wakeLock.supported ? 'compat-ok' : 'compat-warn'}">
+          <span class="compat-matrix-label">Screen Wake Lock</span>
+          <span class="compat-matrix-detail">${matrix.wakeLock.supported ? '\u2713 Available' : '\u2014 Optional'}</span>
+        </div>`
+            : ''
+        }
+        ${
+          matrix.badging
+            ? `<div class="compat-matrix-item ${matrix.badging.supported ? 'compat-ok' : 'compat-warn'}">
+          <span class="compat-matrix-label">PWA App Icon Badge</span>
+          <span class="compat-matrix-detail">${matrix.badging.supported ? '\u2713 Available' : '\u2014 Android/Desktop PWA'}</span>
+        </div>`
+            : ''
+        }
       </div>
-      <p class="compat-matrix-hint">Bluefy: BLE only. Chrome 117+: BLE + Classic BT.</p>
+      <p class="compat-matrix-hint">Bluefy (iOS): BLE + offline PWA. Chrome (Android/Desktop): BLE, Classic BT, installable PWA, shortcuts, Wake Lock &amp; badges.</p>
     `;
   }
 

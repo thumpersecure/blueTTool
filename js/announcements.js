@@ -6,9 +6,45 @@
  * constraints (no raw advertisement access in browsers).
  */
 const Announcements = (() => {
+  const STORAGE_KEY = 'bluettool_captures';
+  const MAX_PERSISTED_CAPTURES = 50;
   const captures = []; // array of captured profiles
   const DEFAULT_MAX_IMPORT_BYTES = 1024 * 1024; // 1MB
   let captureCounter = 0;
+  let hydrated = false;
+
+  function loadPersistedCaptures() {
+    if (hydrated) return;
+    hydrated = true;
+    if (typeof localStorage === 'undefined') return;
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return;
+      for (let i = 0; i < parsed.length && captures.length < MAX_PERSISTED_CAPTURES; i++) {
+        const item = parsed[i];
+        if (!item || typeof item !== 'object' || !Array.isArray(item.services)) continue;
+        const normalized = normalizeImportedProfile(item, i);
+        if (normalized) {
+          if (item.id) normalized.id = String(item.id);
+          captures.push(normalized);
+        }
+      }
+    } catch (_) {
+      /* ignore corrupt storage */
+    }
+  }
+
+  function persistCaptures() {
+    if (typeof localStorage === 'undefined') return;
+    try {
+      const slice = captures.slice(-MAX_PERSISTED_CAPTURES);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(slice));
+    } catch (_) {
+      /* ignore quota errors */
+    }
+  }
 
   function maxImportBytes() {
     const configured = Number(
@@ -151,7 +187,9 @@ const Announcements = (() => {
       profile.services.push(svcCapture);
     }
 
+    loadPersistedCaptures();
     captures.push(profile);
+    persistCaptures();
 
     Logger.success(`Profile captured: ${profile.deviceName}`, {
       services: profile.services.length,
@@ -169,6 +207,7 @@ const Announcements = (() => {
    * @returns {{ written: number, skipped: number, failed: number, deviceName: string }}
    */
   async function replayToDeviceInfo(captureId, deviceInfo) {
+    loadPersistedCaptures();
     const profile = captures.find((c) => c.id === captureId);
     if (!profile) {
       throw new Error('Capture not found');
@@ -288,6 +327,7 @@ const Announcements = (() => {
    * @returns {{ totalWritten: number, totalSkipped: number, totalFailed: number, results: Array }}
    */
   async function replayToAllConnectedDevices(captureId) {
+    loadPersistedCaptures();
     const profile = captures.find((c) => c.id === captureId);
     if (!profile) {
       throw new Error('Capture not found');
@@ -342,6 +382,7 @@ const Announcements = (() => {
    * Export a capture profile as JSON for external analysis
    */
   function exportCapture(captureId) {
+    loadPersistedCaptures();
     const profile = captures.find((c) => c.id === captureId);
     if (!profile) return;
 
@@ -399,6 +440,7 @@ const Announcements = (() => {
     const items = Array.isArray(data) ? data : [data];
     let imported = 0;
 
+    loadPersistedCaptures();
     for (let i = 0; i < items.length; i++) {
       const profile = normalizeImportedProfile(items[i], i);
       if (!profile) {
@@ -409,17 +451,37 @@ const Announcements = (() => {
       imported++;
       log('success', `Imported profile: ${profile.deviceName}`);
     }
+    if (imported > 0) persistCaptures();
 
     return imported;
   }
 
   function getCaptures() {
+    loadPersistedCaptures();
     return [...captures];
   }
 
+  function deleteCapture(captureId) {
+    loadPersistedCaptures();
+    const idx = captures.findIndex((c) => c.id === captureId);
+    if (idx < 0) return false;
+    captures.splice(idx, 1);
+    persistCaptures();
+    log('info', `Deleted capture profile: ${captureId}`);
+    return true;
+  }
+
   function clearCaptures() {
+    hydrated = true;
     captures.length = 0;
-    Logger.info('All captured profiles cleared');
+    if (typeof localStorage !== 'undefined') {
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+      } catch (_) {
+        /* ignore */
+      }
+    }
+    log('info', 'All captured profiles cleared');
   }
 
   return {
@@ -431,6 +493,7 @@ const Announcements = (() => {
     exportCapture,
     importCapture,
     getCaptures,
+    deleteCapture,
     clearCaptures,
   };
 })();

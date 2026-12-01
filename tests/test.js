@@ -37,6 +37,8 @@ const requiredFiles = [
   'js/delight.js',
   'js/logger.js',
   'js/browser-compat.js',
+  'js/pwa-manager.js',
+  'js/gatt-decoder.js',
   'js/call-history.js',
   'js/bluetooth-scanner.js',
   'js/serial-bluetooth.js',
@@ -53,6 +55,12 @@ const requiredFiles = [
   'icons/icon-180.svg',
   'icons/icon-192.svg',
   'icons/icon-512.svg',
+  'icons/apple-touch-icon.png',
+  'icons/icon-192.png',
+  'icons/icon-512.png',
+  'icons/icon-maskable-512.png',
+  'og-image.png',
+  'social-preview.svg',
 ];
 
 for (const file of requiredFiles) {
@@ -159,6 +167,8 @@ const scriptOrder = [
   'js/logger.js',
   'js/delight.js',
   'js/browser-compat.js',
+  'js/pwa-manager.js',
+  'js/gatt-decoder.js',
   'js/call-history.js',
   'js/macros.js',
   'js/bluetooth-scanner.js',
@@ -620,6 +630,29 @@ assert(manifest.name, 'Has name');
 assert(manifest.short_name, 'Has short_name');
 assert(manifest.display === 'standalone', 'Display standalone');
 assert(manifest.icons && manifest.icons.length >= 2, 'Has 2+ icons');
+assert(
+  manifest.icons.some((i) => i.purpose === 'maskable'),
+  'Has maskable icon for Android PWA',
+);
+assert(
+  Array.isArray(manifest.shortcuts) && manifest.shortcuts.length >= 3,
+  'Has Android/PWA app shortcuts',
+);
+
+// --- Open Graph & v1.2 Upgrade Checks ---
+section('Open Graph & v1.2 Upgrades');
+assert(html.includes('property="og:image"'), 'Has og:image meta tag');
+assert(html.includes('og-image.png'), 'References og-image.png thumbnail');
+assert(html.includes('name="twitter:card"'), 'Has Twitter card meta tag');
+assert(html.includes('id="pwa-install-card"'), 'Has PWA install & capabilities card');
+assert(html.includes('id="btn-wake-lock-toggle"'), 'Has Screen Wake Lock toggle');
+assert(html.includes('id="device-search"'), 'Has live device search input');
+assert(html.includes('id="macro-step-type"'), 'Has interactive macro step builder');
+assert(html.includes('id="log-level-pills"'), 'Has activity log level filters');
+assert(html.includes('id="btn-export-log"'), 'Has activity log export button');
+assert(swContent.includes('pwa-manager.js'), 'Service worker caches pwa-manager.js');
+assert(swContent.includes('gatt-decoder.js'), 'Service worker caches gatt-decoder.js');
+assert(swContent.includes('SKIP_WAITING'), 'Service worker supports SKIP_WAITING updates');
 
 // --- README Tests ---
 section('README Content');

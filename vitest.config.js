@@ -12,7 +12,7 @@ module.exports = defineConfig({
       enabled: true,
       provider: 'v8',
       reporter: ['text', 'lcov'],
-      include: ['js/call-history.js', 'js/macros.js'],
+      include: ['js/call-history.js', 'js/macros.js', 'js/gatt-decoder.js', 'js/pwa-manager.js'],
       thresholds: {
         lines: 90,
         statements: 90,

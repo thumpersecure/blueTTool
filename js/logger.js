@@ -99,6 +99,8 @@ const Logger = (() => {
     if (!logContainer) return;
     const div = document.createElement('div');
     div.className = 'log-entry';
+    div.dataset.level = entry.level;
+    div.dataset.search = `${entry.message || ''} ${entry.data || ''}`.toLowerCase();
 
     let html = `<span class="log-time">${entry.time}</span>`;
     html += `<span class="log-${entry.level}">${escapeHtml(entry.message)}</span>`;
@@ -146,8 +148,8 @@ const Logger = (() => {
     return [...entries];
   }
 
-  function copyToClipboard() {
-    const text = entries
+  function formatEntries(list) {
+    return (list || entries)
       .map((e) => {
         let line = `[${e.time}] [${e.level.toUpperCase()}] ${e.message}`;
         if (e.data) {
@@ -156,6 +158,25 @@ const Logger = (() => {
         return line;
       })
       .join('\n');
+  }
+
+  function exportText(levelFilter, searchQuery) {
+    const query = String(searchQuery || '')
+      .trim()
+      .toLowerCase();
+    const filtered = entries.filter((e) => {
+      if (levelFilter && levelFilter !== 'all' && e.level !== levelFilter) return false;
+      if (query) {
+        const hay = `${e.message || ''} ${e.data || ''}`.toLowerCase();
+        if (!hay.includes(query)) return false;
+      }
+      return true;
+    });
+    return formatEntries(filtered);
+  }
+
+  function copyToClipboard() {
+    const text = formatEntries(entries);
 
     if (
       typeof navigator === 'undefined' ||
@@ -188,6 +209,7 @@ const Logger = (() => {
     error,
     clear,
     getAll,
+    exportText,
     copyToClipboard,
     setLevel,
     getLevel,
