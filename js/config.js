@@ -7,6 +7,7 @@
  */
 const BlueTToolConfig = (() => {
   const DEFAULTS = {
+    appVersion: '1.2.0',
     appUrl: 'https://thumpersecure.github.io/bluettool/',
     logLevel: 'info',
     enableTelemetry: false,
@@ -45,6 +46,7 @@ const BlueTToolConfig = (() => {
     typeof window !== 'undefined' && window.__BLUETTOOL_CONFIG__ ? window.__BLUETTOOL_CONFIG__ : {};
 
   const config = {
+    appVersion: DEFAULTS.appVersion,
     appUrl: sanitizeUrl(runtime.appUrl, DEFAULTS.appUrl),
     logLevel: sanitizeLogLevel(runtime.logLevel, DEFAULTS.logLevel),
     enableTelemetry: toBoolean(runtime.enableTelemetry, DEFAULTS.enableTelemetry),
@@ -52,6 +54,7 @@ const BlueTToolConfig = (() => {
   };
 
   if (typeof window !== 'undefined') {
+    window.BLUETTOOL_VERSION = config.appVersion;
     window.BLUETTOOL_APP_URL = config.appUrl;
     window.BLUETTOOL_LOG_LEVEL = config.logLevel;
     window.BLUETTOOL_ENABLE_TELEMETRY = config.enableTelemetry;
